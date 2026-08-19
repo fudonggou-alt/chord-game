@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>和弦听辨游戏</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 40px;
+            max-width: 600px;
+            width: 100%;
+        }
+        .title { font-size: 2.5em; text-align: center; margin-bottom: 30px; color: #333; }
+        .stage-info { text-align: center; margin-bottom: 30px; }
+        .stage-title { font-size: 1.8em; color: #333; margin-bottom: 10px; }
+        .stage-desc { color: #777; font-size: 0.95em; }
+        button {
+            width: 100%;
+            padding: 15px;
+            margin: 10px 0;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-play {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .btn-play:hover { transform: translateY(-2px); box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3); }
+        .options { margin: 20px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .option-btn {
+            padding: 12px;
+            background: #f5f5f5;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+        .option-btn:hover { border-color: #667eea; background: #f0f4ff; }
+        .option-btn.correct { background: #4caf50; color: white; border-color: #4caf50; }
+        .option-btn.wrong { background: #f44336; color: white; border-color: #f44336; }
+        .option-btn:disabled { opacity: 0.7; cursor: not-allowed; }
+        .feedback { text-align: center; padding: 15px; margin: 15px 0; border-radius: 8px; font-weight: bold; display: none; }
+        .feedback.show { display: block; }
+        .feedback.correct { background: #e8f5e9; color: #2e7d32; }
+        .feedback.wrong { background: #ffebee; color: #c62828; }
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin: 20px 0; }
+        .stat-box { background: #f5f5f5; padding: 15px; border-radius: 8px; text-align: center; }
+        .stat-label { color: #999; font-size: 0.9em; }
+        .stat-value { font-size: 2em; color: #667eea; font-weight: bold; }
+        .btn-next, .btn-retry { background: #4caf50; color: white; }
+        .btn-retry { background: #ff9800; }
+        .btn-menu { background: #666; color: white; }
+        .hidden { display: none; }
+        .difficulty-options { display: grid; gap: 10px; }
+        .difficulty-btn { text-align: left; padding: 15px; background: #f5f5f5; border: 2px solid #ddd; border-radius: 8px; }
+        .difficulty-btn:hover { border-color: #667eea; background: #f0f4ff; }
+        .difficulty-name { font-size: 1.1em; color: #333; margin-bottom: 5px; }
+        .difficulty-desc { font-size: 0.85em; color: #999; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="title">🎵 和弦听辨</div>
+
+        <!-- 菜单 -->
+        <div id="menu" class="stage-info">
+            <div class="stage-title">欢迎来到和弦听辨游戏</div>
+            <div class="stage-desc">选择难度开始挑战</div>
+            <div class="difficulty-options" style="margin-top: 20px;">
+                <button class="difficulty-btn" onclick="startGame('easy')">
+                    <div class="difficulty-name">初级 ⭐</div>
+                    <div class="difficulty-desc">2种和弦，速度较慢</div>
+                </button>
+                <button class="difficulty-btn" onclick="startGame('medium')">
+                    <div class="difficulty-name">中级 ⭐⭐</div>
+                    <div class="difficulty-desc">4种和弦，正常速度</div>
+                </button>
+                <button class="difficulty-btn" onclick="startGame('hard')">
+                    <div class="difficulty-name">困难 ⭐⭐⭐</div>
+                    <div class="difficulty-desc">7种和弦，快速速度</div>
+                </button>
+            </div>
+        </div>
+
+        <!-- 游戏 -->
+        <div id="game" class="hidden">
+            <div class="stage-info">
+                <div style="color: #999; margin-bottom: 5px;" id="difficultyLabel">初级</div>
+                <div class="stage-title" id="stageName">第 1 关</div>
+                <div style="color: #999; margin-bottom: 20px;">听一下这个和弦，然后选择正确答案</div>
+            </div>
+
+            <button class="btn-play" id="playBtn" onclick="playChord()">🔊 播放和弦</button>
+
+            <div class="feedback" id="feedback"></div>
+
+            <div class="options" id="options"></div>
+
+            <button class="btn-next" id="nextBtn" onclick="nextLevel()" style="display: none;">下一关 →</button>
+            <button class="btn-retry" id="retryBtn" onclick="retryQuestion()" style="display: none;">重新听一遍</button>
+
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="stat-label">正确率</div>
+                    <div class="stat-value" id="accuracy">0%</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">得分</div>
+                    <div class="stat-value" id="score">0/0</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 完成 -->
+        <div id="complete" class="hidden">
+            <div class="stage-info">
+                <div class="stage-title">🎉 恭喜过关!</div>
+                <div style="margin: 20px 0;" id="completeMessage"></div>
+            </div>
+
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="stat-label">最终得分</div>
+                    <div class="stat-value" id="finalScore">0</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-label">正确率</div>
+                    <div class="stat-value" id="finalAccuracy">0%</div>
+                </div>
+            </div>
+
+            <div style="margin-top: 20px;">
+                <button class="btn-retry" onclick="startGame(currentDifficulty)">再来一次</button>
+                <button class="btn-menu" onclick="backToMenu()">返回菜单</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const gameConfig = {
+            easy: { chords: ['major', 'minor'], levels: 5, tempo: 1.5 },
+            medium: { chords: ['major', 'minor', 'major7', 'minor7'], levels: 8, tempo: 1 },
+            hard: { chords: ['major', 'minor', 'major7', 'minor7', 'major9', 'diminished', 'augmented'], levels: 10, tempo: 0.7 }
+        };
+
+        const chordDefinitions = {
+            major: { name: '大三和弦', intervals: [0, 4, 7] },
+            minor: { name: '小三和弦', intervals: [0, 3, 7] },
+            major7: { name: '大七和弦', intervals: [0, 4, 7, 11] },
+            minor7: { name: '小七和弦', intervals: [0, 3, 7, 10] },
+            major9: { name: '大九和弦', intervals: [0, 4, 7, 14] },
+            diminished: { name: '减三和弦', intervals: [0, 3, 6] },
+            augmented: { name: '增三和弦', intervals: [0, 4, 8] }
+        };
+
+        let gameState = {
+            difficulty: null,
+            currentLevel: 0,
+            correctAnswers: 0,
+            totalAnswers: 0,
+            currentChordType: null,
+            answered: false,
+            audioContext: null,
+            oscillators: []
+        };
+
+        function initAudio() {
+            if (!gameState.audioContext) {
+                gameState.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function stopAllOscillators() {
+            gameState.oscillators.forEach(osc => {
+                try { osc.stop(); } catch (e) {}
+            });
+            gameState.oscillators = [];
+        }
+
+        function playNote(frequency, duration, gain = 0.3) {
+            const ctx = gameState.audioContext;
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gainNode = ctx.createGain();
+
+            osc.frequency.value = frequency;
+            osc.type = 'sine';
+            gainNode.gain.setValueAtTime(gain, now);
+            gainNode.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+            osc.connect(gainNode);
+            gainNode.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+
+            gameState.oscillators.push(osc);
+        }
+
+        function playChord() {
+            initAudio();
+            stopAllOscillators();
+
+            const baseFreq = 261.63;
+            const chordDef = chordDefinitions[gameState.currentChordType];
+            const duration = 1.5 * gameConfig[gameState.difficulty].tempo;
+
+            document.getElementById('playBtn').disabled = true;
+
+            chordDef.intervals.forEach(interval => {
+                const freq = baseFreq * Math.pow(2, interval / 12);
+                playNote(freq, duration);
+            });
+
+            setTimeout(() => {
+                document.getElementById('playBtn').disabled = false;
+            }, duration * 1000);
+        }
+
+        function generateOptions() {
+            const allChords = gameConfig[gameState.difficulty].chords;
+            const correctChord = gameState.currentChordType;
+            const options = [correctChord];
+
+            const otherChords = allChords.filter(c => c !== correctChord);
+            while (options.length < Math.min(4, allChords.length)) {
+                const randomChord = otherChords[Math.floor(Math.random() * otherChords.length)];
+                if (!options.includes(randomChord)) {
+                    options.push(randomChord);
+                }
+            }
+
+            return options.sort(() => Math.random() - 0.5);
+        }
+
+        function selectAnswer(chordType) {
+            if (gameState.answered) return;
+
+            gameState.answered = true;
+            gameState.totalAnswers++;
+
+            const isCorrect = chordType === gameState.currentChordType;
+
+            if (isCorrect) {
+                gameState.correctAnswers++;
+                showFeedback('🎉 正确！', 'correct');
+            } else {
+                showFeedback(`❌ 错误！正确答案是：${chordDefinitions[gameState.currentChordType].name}`, 'wrong');
+            }
+
+            updateStats();
+            disableAllOptions(isCorrect);
+
+            setTimeout(() => {
+                document.getElementById('nextBtn').style.display = 'block';
+                document.getElementById('retryBtn').style.display = 'block';
+            }, 800);
+        }
+
+        function showFeedback(message, type) {
+            const feedback = document.getElementById('feedback');
+            feedback.textContent = message;
+            feedback.className = `feedback show ${type}`;
+        }
+
+        function disableAllOptions(isCorrect) {
+            const buttons = document.querySelectorAll('.option-btn');
+            buttons.forEach(btn => {
+                btn.disabled = true;
+                if (btn.dataset.chord === gameState.currentChordType) {
+                    btn.classList.add('correct');
+                } else if (!isCorrect && btn.dataset.chord === btn.dataset.chord) {
+                    btn.classList.add('wrong');
+                }
+            });
+        }
+
+        function updateStats() {
+            const accuracy = gameState.totalAnswers > 0
+                ? Math.round((gameState.correctAnswers / gameState.totalAnswers) * 100)
+                : 0;
+
+            document.getElementById('accuracy').textContent = accuracy + '%';
+            document.getElementById('score').textContent = `${gameState.correctAnswers}/${gameState.totalAnswers}`;
+        }
+
+        function nextLevel() {
+            gameState.currentLevel++;
+            document.getElementById('nextBtn').style.display = 'none';
+            document.getElementById('retryBtn').style.display = 'none';
+
+            if (gameState.currentLevel > gameConfig[gameState.difficulty].levels) {
+                showCompleteScreen();
+                return;
+            }
+
+            loadLevel();
+        }
+
+        function retryQuestion() {
+            gameState.answered = false;
+            document.getElementById('feedback').classList.remove('show');
+            document.getElementById('nextBtn').style.display = 'none';
+            document.getElementById('retryBtn').style.display = 'none';
+
+            const buttons = document.querySelectorAll('.option-btn');
+            buttons.forEach(btn => {
+                btn.disabled = false;
+                btn.classList.remove('correct', 'wrong');
+            });
+
+            setTimeout(() => playChord(), 300);
+        }
+
+        function loadLevel() {
+            gameState.answered = false;
+            document.getElementById('feedback').classList.remove('show');
+
+            const chords = gameConfig[gameState.difficulty].chords;
+            gameState.currentChordType = chords[Math.floor(Math.random() * chords.length)];
+
+            document.getElementById('stageName').textContent = `第 ${gameState.currentLevel} 关`;
+
+            const options = generateOptions();
+            const optionsContainer = document.getElementById('options');
+            optionsContainer.innerHTML = '';
+
+            options.forEach(chordType => {
+                const btn = document.createElement('button');
+                btn.className = 'option-btn';
+                btn.textContent = chordDefinitions[chordType].name;
+                btn.dataset.chord = chordType;
+                btn.onclick = () => selectAnswer(chordType);
+                optionsContainer.appendChild(btn);
+            });
+
+            setTimeout(() => playChord(), 500);
+        }
+
+        function showCompleteScreen() {
+            document.getElementById('game').classList.add('hidden');
+            document.getElementById('complete').classList.remove('hidden');
+
+            const accuracy = Math.round((gameState.correctAnswers / gameState.totalAnswers) * 100);
+            const score = gameState.correctAnswers;
+
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalAccuracy').textContent = accuracy + '%';
+
+            let message = '';
+            if (accuracy === 100) {
+                message = '完美！你是听音大师！';
+            } else if (accuracy >= 80) {
+                message = '太棒了！你的听音能力很不错！';
+            } else if (accuracy >= 60) {
+                message = '不错！继续练习会更好！';
+            } else {
+                message = '继续努力，相信你会越来越好！';
+            }
+
+            document.getElementById('completeMessage').textContent = message;
+        }
+
+        function startGame(difficulty) {
+            currentDifficulty = difficulty;
+            gameState.difficulty = difficulty;
+            gameState.currentLevel = 1;
+            gameState.correctAnswers = 0;
+            gameState.totalAnswers = 0;
+
+            initAudio();
+
+            document.getElementById('menu').classList.add('hidden');
+            document.getElementById('game').classList.remove('hidden');
+            document.getElementById('complete').classList.add('hidden');
+
+            document.getElementById('difficultyLabel').textContent = ['初级', '中级', '困难'][['easy', 'medium', 'hard'].indexOf(difficulty)];
+
+            loadLevel();
+        }
+
+        function backToMenu() {
+            stopAllOscillators();
+            document.getElementById('menu').classList.remove('hidden');
+            document.getElementById('game').classList.add('hidden');
+            document.getElementById('complete').classList.add('hidden');
+        }
+
+        let currentDifficulty = 'easy';
+    </script>
+</body>
+</html>
